@@ -1,0 +1,80 @@
+# harris.® presets
+
+Lightroom preset shop (.XMP): Darkness (9 presets) and Superia (11 presets).
+
+- Visitors in **Indonesia** see Bahasa Indonesia, Rp25.000 (normally Rp59.000), checkout on **Lynk**.
+- Everyone else sees English, $5 (normally $15), checkout on **Polar**.
+
+## Structure
+
+```
+index.html        home page: hero, shop cards, gallery, install guide, contact
+darkness.html     Darkness product page
+superia.html      Superia product page
+products.js       product data shared by all pages (texts, prices + store links per region, photos)
+i18n.js           region detection + Indonesian text for the pages
+voucher.js        voucher ticket (code PRST5, Indonesia only) shown for 30 minutes from a visitor's first visit
+api/geo.js        Vercel function that tells the page which country the visitor is in
+track.js          counts page views and clicks (shown in the separate dashboard project)
+api/track.js      Vercel function that stores those counts (Upstash Redis)
+product.css       styles for the product pages
+product.js        builds the product pages from products.js
+vercel.json       lets browsers keep photos for 7 days instead of downloading them again
+img/
+  hero1.jpg … hero4.jpg                      (hero background panels)
+  contact1.jpg … contact4.jpg                (contact section background panels)
+  d01.jpg … d19.jpg                          (Darkness gallery & cover, 9:16)
+  s01.jpg … s20.jpg                          (Superia gallery & cover, 9:16)
+  t/                                         (small copies, 480 px wide, for grids and strips)
+  dark-ba1-before.jpg … dark-ba6-after.jpg   (Darkness before/after sliders)
+  sup-ba1-before.jpg … sup-ba6-after.jpg     (Superia before/after sliders)
+```
+
+This is a static site, so there's no build step, npm, or framework.
+
+## Region & language
+
+1. The EN / ID switch in the menu wins (remembered on that device).
+2. Otherwise the country comes from the visitor's IP via `/api/geo` (Vercel adds the `x-vercel-ip-country` header).
+3. If that fails (for example when opening the files locally), the device time zone / language is used.
+
+English text is written in the HTML; Indonesian text is in `i18n.js` (matched by `data-i18n="key"`) and in `products.js` / `product.js` as `{ en, id }` pairs.
+
+## Voucher (Indonesia only)
+
+`voucher.js` shows the code `PRST5` as a ticket on the shop cards and product pages, **only for Indonesian visitors (Lynk)**. The 30-minute countdown starts the first time a browser opens the site and continues across pages and reloads; after that the ticket disappears. Change `CODE` / `MINUTES` at the top of `voucher.js`. The code must also exist as a discount code in Lynk.
+
+## "Available" badge
+
+Each pack in `products.js` has `slots: 5`. That number is shown as "Tersedia 5" / "Available 5" with a red 1/4 ring. Update it yourself after a sale (5 → 4 → …); `0` shows "Habis" / "Sold out".
+
+## View & click tracking
+
+The website counts views and clicks; the numbers are shown in the **separate dashboard project** (folder `dashboard/`, its own repo and Vercel project). Both projects use the same Upstash database: this site writes, the dashboard reads.
+
+What is counted (no personal data):
+- **Views**: every page load (home, Darkness, Superia), plus unique visitors per day.
+- **Clicks**: Buy (to Lynk / Polar) and Detail per pack, WhatsApp / Email, voucher claims.
+- Region comes from the page language (ID / EN); the country code is kept for the activity list.
+
+Setup in Vercel (this website project): **Storage** → **Upstash for Redis** (free) → Create → Connect to this project → **Redeploy**. Without it the site works normally, it just doesn't count.
+
+Skip your own visits: open `https://haafizhdfw.my.id/?notrack=1` once on each of your devices (`?notrack=0` undoes it).
+
+## Editing products
+
+Everything about a pack lives in `products.js`: name, `offers` (price, old price and store link for `id` and `en`), descriptions, preset names, cover photos, gallery and before/after pairs.
+
+To add before/after photos to a pack, put `img/<name>-before.jpg` and `img/<name>-after.jpg` in `img/`, then add `{ img: '<name>', label: 'Street · Cafe' }` to that pack's `ba` list. The "Slide to see the difference" section appears automatically.
+
+Grids, strips and thumbnails show the small copy in `img/t/` (same file name, 480 px wide, about 100 KB instead of 300–400 KB); the full photo only loads when a visitor opens it big. This keeps Vercel's Fast Data Transfer low. When you add a photo, also save a 480 px wide copy in `img/t/` (any image tool or squoosh.app). If you forget, the page shows the full photo instead, so nothing breaks.
+
+Photos are kept in visitors' browsers for 7 days (`vercel.json`). If you replace a photo, give the new one a new file name; otherwise returning visitors can see the old one for up to a week.
+
+To add a new pack, add an entry to `products.js` and copy `superia.html` to `<slug>.html`, changing `data-product="<slug>"` and the title/description.
+
+## Publish
+
+1. Create a new GitHub repo and upload all the files above plus the `img/` and `api/` folders (keep the folder structure; `api/` has `geo.js` and `track.js`).
+2. In Vercel: **Add New → Project → Import** that repo.
+3. Framework Preset: **Other**. Leave Build Command & Output Directory empty, then click **Deploy**.
